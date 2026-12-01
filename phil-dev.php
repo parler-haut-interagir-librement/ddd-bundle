@@ -7,6 +7,28 @@ declare(strict_types=1);
  */
 return [
     'paths' => ['src', 'tests'],
+    'deptrac' => [
+        // The directories that use a package the bundle only suggests: Doctrine DBAL, the HttpKernel and Serializer
+        // components, and MakerBundle. The bundle class registers each one when its package is installed.
+        'integrations' => [
+            'Infrastructure/Doctrine',
+            'Infrastructure/HttpKernel',
+            'Infrastructure/Serializer',
+            'Infrastructure/Maker',
+        ],
+        // The rules of the integration are the default ones, plus Doctrine DBAL: other packages of the monorepo allow
+        // it, so it is a layer of its own rather than a suggested package, and only the Doctrine integration uses it.
+        'ruleset' => [
+            'PhilDddBundleIntegration' => [
+                'PhilDddBundleDomain',
+                'PhilDddBundleApplication',
+                'PhilDddBundleInfrastructure',
+                'DefaultAllowed',
+                'Forbidden',
+                'AllowedDoctrineDBAL',
+            ],
+        ],
+    ],
     'infection' => [
         'mutators' => [
             // preg_split() only fails on a pattern error, and the pattern is a constant: the fallback is never taken.
@@ -20,6 +42,13 @@ return [
     'phpstan' => [
         // La dette de phil/dev-tools v2 : ce que ses règles relèvent et qui reste à corriger.
         'ignoreErrors' => [
+            // Sans gestionnaire d'entités, l'extension Doctrine de PHPStan ne passe pas par le mapper de types par
+            // propriété : une colonne d'identifiant sans type lui semble une chaîne.
+            [
+                'identifier' => 'doctrine.columnType',
+                'path' => 'tests/Functional/Doctrine/App/Entity/Ticket.php',
+                'count' => 4,
+            ],
             // à corriger : API dépréciée de Doctrine à remplacer.
             [
                 'identifier' => 'method.deprecated',
