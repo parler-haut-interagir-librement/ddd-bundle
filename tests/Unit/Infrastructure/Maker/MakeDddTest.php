@@ -60,7 +60,7 @@ final class MakeDddTest extends TestCase
         yield 'context' => [new MakeDddContext(), 'make:ddd:context', 'Create a bounded context: src/<Context>/{Domain,Application,Infrastructure} and a README', ['context']];
         yield 'identifier' => [new MakeDddIdentifier(), 'make:ddd:identifier', 'Create an identifier of a bounded context', ['context', 'name']];
         yield 'command' => [new MakeDddCommand(), 'make:ddd:command', 'Create a command of a bounded context, and its handler on the command bus', ['context', 'name']];
-        yield 'query' => [new MakeDddQuery(), 'make:ddd:query', 'Create a query of a bounded context, and its handler on the query bus', ['context', 'name']];
+        yield 'query' => [new MakeDddQuery(), 'make:ddd:query', 'Create a query of a bounded context, and its handler', ['context', 'name']];
         yield 'event' => [new MakeDddEvent(), 'make:ddd:event', 'Create a domain event of a bounded context', ['context', 'name']];
     }
 
@@ -113,13 +113,19 @@ final class MakeDddTest extends TestCase
         $output = $this->generate(new MakeDddContext(), ['context' => ' Catalog ']);
 
         self::assertFileExists($this->directory.'/src/Catalog/Domain/.gitignore');
+        self::assertFileExists($this->directory.'/src/Catalog/Domain/Model/.gitignore');
+        self::assertFileExists($this->directory.'/src/Catalog/Domain/ValueObject/.gitignore');
+        self::assertFileExists($this->directory.'/src/Catalog/Domain/Repository/.gitignore');
         self::assertFileExists($this->directory.'/src/Catalog/Application/.gitignore');
         self::assertFileExists($this->directory.'/src/Catalog/Infrastructure/.gitignore');
+        self::assertFileExists($this->directory.'/src/Catalog/Infrastructure/translations/.gitignore');
         self::assertStringStartsWith('# Catalog', (string) file_get_contents($this->directory.'/src/Catalog/README.md'));
         self::assertStringContainsString('Success!', $output);
-        self::assertStringContainsString('Next: describe the context in src/Catalog/README.md', $output);
-        self::assertStringContainsString('mapping on src/Catalog/Infrastructure/Persistence/Doctrine/Entity in config/packages/doctrine.yaml,', $output);
-        self::assertStringContainsString('add "Catalog" to the contexts of the Deptrac rules.', $output);
+        self::assertStringContainsString('Next: describe the context in src/Catalog/README.md. Its entities go in src/Catalog/Domain/Model, mapped', $output);
+        self::assertStringContainsString('by Doctrine attributes, its values in Domain/ValueObject, and the interfaces of its repositories, named', $output);
+        self::assertStringContainsString('*RepositoryInterface, in Domain/Repository. Map Domain/Model in config/packages/doctrine.yaml, and add', $output);
+        self::assertStringContainsString('"Catalog" to the contexts of the Deptrac rules, whose Domain admits Doctrine\ORM\Mapping only.', $output);
+        self::assertStringContainsString('Its messages for people go in src/Catalog/Infrastructure/translations/, in the "catalog" translation domain.', $output);
     }
 
     public function testMakeIdentifierWritesTheClassAloneAndShowsTheResourceInYaml(): void
@@ -145,6 +151,7 @@ final class MakeDddTest extends TestCase
         self::assertStringContainsString('implements QueryHandler', (string) file_get_contents($this->directory.'/src/Catalog/Application/FindProductHandler.php'));
         self::assertStringContainsString('Next: give the command its properties', $command);
         self::assertStringContainsString('Next: give the query its properties, and replace null', $query);
+        self::assertStringContainsString('Inject the handler where the answer is needed, and call it; or name a query bus in phil_ddd.query_bus, and ask it.', $query);
     }
 
     public function testMakeEventWritesTheEvent(): void

@@ -15,12 +15,21 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SkeletonFile::class)]
 final class DddSkeletonTest extends TestCase
 {
-    public function testAContextIsItsThreeLayersAndItsReadme(): void
+    public function testAContextIsItsThreeLayersItsDomainFoldersItsTranslationsAndItsReadme(): void
     {
         $files = new DddSkeleton()->context('Catalog');
 
         self::assertSame(
-            ['src/Catalog/README.md', 'src/Catalog/Domain/.gitignore', 'src/Catalog/Application/.gitignore', 'src/Catalog/Infrastructure/.gitignore'],
+            [
+                'src/Catalog/README.md',
+                'src/Catalog/Domain/.gitignore',
+                'src/Catalog/Domain/Model/.gitignore',
+                'src/Catalog/Domain/ValueObject/.gitignore',
+                'src/Catalog/Domain/Repository/.gitignore',
+                'src/Catalog/Application/.gitignore',
+                'src/Catalog/Infrastructure/.gitignore',
+                'src/Catalog/Infrastructure/translations/.gitignore',
+            ],
             array_map(static fn (SkeletonFile $file): string => $file->path, $files),
         );
         self::assertStringStartsWith("# Catalog\n\nThe bounded context Catalog: ", $files[0]->contents);
@@ -30,6 +39,63 @@ final class DddSkeletonTest extends TestCase
         self::assertSame('', $files[1]->contents);
         self::assertSame('', $files[2]->contents);
         self::assertSame('', $files[3]->contents);
+        self::assertSame('', $files[4]->contents);
+        self::assertSame('', $files[5]->contents);
+        self::assertSame('', $files[6]->contents);
+        self::assertSame('', $files[7]->contents);
+    }
+
+    public function testTheReadmeNamesTheShapeOfEachFolderOfTheDomain(): void
+    {
+        $readme = new DddSkeleton()->context('Catalog')[0]->contents;
+
+        self::assertStringContainsString('| `Domain\ValueObject` | `App\Catalog\Domain\ValueObject` | The values of the model, `final readonly`, compared by what they hold |', $readme);
+        self::assertStringContainsString('| `Domain\Repository` | `App\Catalog\Domain\Repository` | The ports of the repositories, interfaces named `*RepositoryInterface`;', $readme);
+        self::assertStringContainsString('only the interfaces marked
+`#[SharedContract]` and the events marked `#[IntegrationEvent]`', $readme);
+    }
+
+    public function testTheReadmeMapsTheModelsOfTheDomainByDoctrineAttributes(): void
+    {
+        $readme = new DddSkeleton()->context('Catalog')[0]->contents;
+
+        self::assertStringContainsString('| `Domain\Model` | `App\Catalog\Domain\Model` | The entities of the model, `final` but not `readonly`, mapped by Doctrine attributes |', $readme);
+        self::assertStringContainsString('as `Doctrine\ORM\Mapping` attributes, the only Doctrine the domain', $readme);
+        self::assertStringContainsString('`config/packages/doctrine.yaml` maps `src/Catalog/Domain/Model`, with `type: attribute`.', $readme);
+        self::assertStringNotContainsString('Persistence', $readme);
+    }
+
+    public function testTheReadmeNamesTheTranslationDomainOfTheContext(): void
+    {
+        $readme = new DddSkeleton()->context('OrderManagement')[0]->contents;
+
+        self::assertStringContainsString('in the `order_management` translation', $readme);
+        self::assertStringContainsString('`order_management.en.yaml`, `order_management.fr.xlf`', $readme);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function translationDomains(): iterable
+    {
+        yield 'one word' => ['Catalog', 'catalog'];
+        yield 'two words' => ['OrderManagement', 'order_management'];
+        yield 'an acronym first' => ['ISBNRegistry', 'isbn_registry'];
+        yield 'a digit' => ['Order2Line', 'order2_line'];
+    }
+
+    #[DataProvider('translationDomains')]
+    public function testTheTranslationDomainIsTheContextInSnakeCase(string $context, string $domain): void
+    {
+        self::assertSame($domain, new DddSkeleton()->translationDomain($context));
+    }
+
+    public function testTheTranslationDomainOfABadContextNameIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('The context name "catalog" is not a PascalCase word');
+
+        new DddSkeleton()->translationDomain('catalog');
     }
 
     public function testAnIdentifierIsItsClassAlone(): void
@@ -132,7 +198,8 @@ final class DddSkeletonTest extends TestCase
             use Phil\DddBundle\Application\Bus\Query;
 
             /**
-             * Find product, through the query bus. Replace null by the type of the answer, here and in the handler.
+             * Find product: asked of its handler, directly or through the query bus. Replace null by the type of the answer, here
+             * and in the handler.
              *
              * @see FindProductHandler
              *
@@ -154,7 +221,8 @@ final class DddSkeletonTest extends TestCase
             use Phil\DddBundle\Application\Bus\QueryHandler;
 
             /**
-             * Answers FindProductQuery: reads the answer, a DTO, without loading an aggregate.
+             * Answers FindProductQuery: reads a DTO through DBAL or a read repository, without loading an aggregate.
+             * A service called directly; on the query bus only when `phil_ddd.query_bus` names one.
              */
             final readonly class FindProductHandler implements QueryHandler
             {

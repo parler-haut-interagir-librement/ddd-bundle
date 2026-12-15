@@ -1,7 +1,7 @@
-<!-- phil-dev source-sha256=110567b97a76ac9283a474cad255fb421610448881bde4f26f00763cd254d77b -->
+<!-- phil-dev source-sha256=63a8bb790d61ddeff1de500874dad247559481cfd5858760aeba34f7c8a948ec -->
 # Référence de la configuration
 
-La configuration se trouve sous la clé `phil_ddd`. Elle a deux clés, toutes deux facultatives.
+La configuration se trouve sous la clé `phil_ddd`. Elle a trois clés, toutes facultatives.
 
 ## Référence complète
 
@@ -14,16 +14,59 @@ phil_ddd:
     command_bus: command.bus
 
     # Service id of the Messenger bus that carries queries. It must not be transactional.
-    # Type: string, not empty. Default: query.bus
-    query_bus: query.bus
+    # null, the default, leaves the query bus out: a query handler is then called directly.
+    # Type: string, not empty, or null. Default: null
+    query_bus: ~
+
+    # Adds the Infrastructure/translations/ folder of each context to the translator paths.
+    # false switches it off.
+    context_translations:
+        enabled: true
+        # The directory that holds one folder per context; a path or a parameter, not an env var.
+        # Type: string, not empty. Default: '%kernel.project_dir%/src'
+        source_directory: '%kernel.project_dir%/src'
 ```
 
 | Clé | Type | Valeur par défaut | Effet |
 |---|---|---|---|
 | `command_bus` | chaîne non vide, un identifiant de service | `command.bus` | Le bus vers lequel `MessengerCommandBus` répartit, et le bus sur lequel chaque `CommandHandler` est étiqueté |
-| `query_bus` | chaîne non vide, un identifiant de service | `query.bus` | Le bus vers lequel `MessengerQueryBus` répartit, et le bus sur lequel chaque `QueryHandler` est étiqueté |
+| `query_bus` | chaîne non vide, un identifiant de service, ou `null` | `null` | Le bus vers lequel `MessengerQueryBus` répartit, et le bus sur lequel chaque `QueryHandler` est étiqueté ; `null` laisse le bus de requêtes de côté (voir [Sans bus de requêtes](#sans-bus-de-requêtes)) |
+| `context_translations.enabled` | booléen | `true` | Si le dossier de traductions de chaque contexte est un chemin du traducteur |
+| `context_translations.source_directory` | chaîne non vide, un chemin | `%kernel.project_dir%/src` | Le répertoire dont les dossiers sont les contextes |
 
-Sans fichier `phil_ddd.yaml`, les deux valeurs par défaut s'appliquent.
+Sans fichier `phil_ddd.yaml`, les valeurs par défaut s'appliquent.
+
+## Traductions des contextes
+
+Avec l'extension `translation` — le `TranslationBundle` de `symfony/translation` 8.2, que FrameworkBundle enregistre
+quand le composant est installé —, le bundle ajoute en tête de `translation.paths` (`framework.translator.paths`)
+chaque dossier `<source_directory>/*/Infrastructure/translations` qui existe :
+
+```yaml
+# What the bundle prepends, as absolute paths, for src/Catalog and src/Ordering
+translation:
+    paths:
+        - '%kernel.project_dir%/src/Catalog/Infrastructure/translations'
+        - '%kernel.project_dir%/src/Ordering/Infrastructure/translations'
+```
+
+- **Ajouté en tête, pas imposé.** La configuration `translation` ou `framework.translator` de l'application est
+  fusionnée après : ses chemins s'ajoutent, et `enabled: false` éteint toujours le traducteur.
+- **Seulement les dossiers qui existent.** Le traducteur refuse un chemin qui n'est pas un répertoire : un contexte sans
+  le dossier est laissé de côté, et une application qui n'en a aucun ne reçoit aucune configuration. Sans l'extension
+  `translation`, rien n'est ajouté.
+- **Trouvés à la construction du conteneur.** En mode débogage, un nouveau `source_directory`, ou un nouveau catalogue
+  dans un contexte, reconstruit le conteneur ; ailleurs, videz le cache après avoir ajouté un contexte.
+- L'ajout lit la configuration `phil_ddd` avant le chargement de l'extension : `source_directory` prend donc un chemin
+  ou un paramètre, pas une variable d'environnement.
+
+Désactivez-le pour lister vous-même les chemins :
+
+```yaml
+# config/packages/phil_ddd.yaml
+phil_ddd:
+    context_translations: false
+```
 
 ## Ce que le bundle câble
 
@@ -31,8 +74,8 @@ Sans fichier `phil_ddd.yaml`, les deux valeurs par défaut s'appliquent.
 |---|---|---|---|
 | `Phil\DddBundle\Infrastructure\Messenger\MessengerCommandBus` | `MessengerCommandBus` | privé | une référence au service `command_bus` |
 | `Phil\DddBundle\Application\Bus\CommandBus` | alias de `MessengerCommandBus` | privé | |
-| `Phil\DddBundle\Infrastructure\Messenger\MessengerQueryBus` | `MessengerQueryBus` | privé | une référence au service `query_bus` |
-| `Phil\DddBundle\Application\Bus\QueryBus` | alias de `MessengerQueryBus` | privé | |
+| `Phil\DddBundle\Infrastructure\Messenger\MessengerQueryBus` | `MessengerQueryBus` | privé | une référence au service `query_bus`, quand il est défini |
+| `Phil\DddBundle\Application\Bus\QueryBus` | alias de `MessengerQueryBus`, quand `query_bus` est défini | privé | |
 
 Injectez les interfaces, `CommandBus` et `QueryBus` ; l'autoconfiguration des arguments (*autowiring*) les résout par
 les alias.
@@ -42,7 +85,7 @@ Le bundle enregistre aussi deux règles d'autoconfiguration :
 | Interface | Étiquette ajoutée | Attribut de l'étiquette |
 |---|---|---|
 | `Phil\DddBundle\Application\Bus\CommandHandler` | `messenger.message_handler` | `bus: <command_bus>` |
-| `Phil\DddBundle\Application\Bus\QueryHandler` | `messenger.message_handler` | `bus: <query_bus>` |
+| `Phil\DddBundle\Application\Bus\QueryHandler` | `messenger.message_handler`, quand `query_bus` est défini | `bus: <query_bus>` |
 
 Deux autres services suivent les composants que l'application installe :
 
@@ -64,10 +107,31 @@ chaque gestionnaire d'entités ([doctrine-identifier-type.md](doctrine-identifie
 
 | Configuration | Erreur |
 |---|---|
-| `command_bus: ''` ou `query_bus: ''`, ou `~` | `InvalidConfigurationException` : le chemin `phil_ddd.<key>` ne peut pas contenir de valeur vide |
+| `command_bus: ''` ou `~` | `InvalidConfigurationException` : le chemin `phil_ddd.command_bus` ne peut pas contenir de valeur vide |
+| `query_bus: ''` | `InvalidConfigurationException` : `"phil_ddd.query_bus" must be a service id.` |
 | Une valeur qui n'est pas une chaîne, comme `5` ou `true` | `InvalidConfigurationException` : `"phil_ddd.<key>" must be a service id.` |
+| `context_translations: { source_directory: '' }` | `InvalidConfigurationException` : le chemin `phil_ddd.context_translations.source_directory` ne peut pas contenir de valeur vide |
 | Toute autre clé sous `phil_ddd` | `InvalidConfigurationException` : option non reconnue |
 | Un identifiant de bus qui ne nomme aucun service | Symfony refuse de compiler le conteneur : l'adaptateur référence un service qui n'existe pas, et Messenger refuse une étiquette de *handler* qui nomme un bus inconnu |
+
+## Sans bus de requêtes
+
+`query_bus` vaut `null` par défaut : le bundle ne déclare ni `MessengerQueryBus` ni l'alias `QueryBus`, et une classe
+qui implémente `QueryHandler` ne reçoit aucune étiquette. Un *handler* de requête est alors un service comme un autre,
+qui lit par DBAL ou par un dépôt de lecture, et le code qui a besoin de la réponse l'injecte et l'appelle :
+
+```php
+$summary = ($this->findOrderSummary)(new FindOrderSummary($orderId));
+```
+
+Un service qui demande `QueryBus` arrête le conteneur : rien ne le fournit. Pour garder un bus de requêtes, nommez-le,
+comme avant la 0.4.0-alpha :
+
+```yaml
+# config/packages/phil_ddd.yaml
+phil_ddd:
+    query_bus: query.bus
+```
 
 ## Exemple : d'autres noms de bus
 

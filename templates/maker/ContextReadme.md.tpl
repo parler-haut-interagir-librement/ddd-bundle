@@ -4,8 +4,30 @@ The bounded context {{context}}: what it models, in a few sentences, and the wor
 
 | Layer | Namespace | Holds |
 |---|---|---|
-| `Domain` | `{{namespace}}\Domain` | Value objects, identifiers, entities of the model, domain events and ports: plain PHP, never services |
-| `Application` | `{{namespace}}\Application` | Commands, queries and their handlers, on the buses of `phil/ddd-bundle` |
-| `Infrastructure` | `{{namespace}}\Infrastructure` | Controllers, adapters of the ports, Doctrine entities and types |
+| `Domain` | `{{namespace}}\Domain` | Identifiers, domain events and ports: plain PHP, never services |
+| `Domain\Model` | `{{namespace}}\Domain\Model` | The entities of the model, `final` but not `readonly`, mapped by Doctrine attributes |
+| `Domain\ValueObject` | `{{namespace}}\Domain\ValueObject` | The values of the model, `final readonly`, compared by what they hold |
+| `Domain\Repository` | `{{namespace}}\Domain\Repository` | The ports of the repositories, interfaces named `*RepositoryInterface`; their adapters are in `Infrastructure` |
+| `Application` | `{{namespace}}\Application` | Commands, queries and their handlers; a command goes through the command bus of `phil/ddd-bundle` |
+| `Infrastructure` | `{{namespace}}\Infrastructure` | Controllers, adapters of the ports, repositories, DBAL types in `Doctrine/Type`, and `translations/` |
 
-The context uses its own layers and those of `Shared`, never another context.
+The context uses its own layers and those of `Shared`. Of another context, it reaches only the interfaces marked
+`#[SharedContract]` and the events marked `#[IntegrationEvent]`, both from `Phil\DddBundle\Domain\Attribute`.
+
+## Doctrine mapping
+
+The entities of `Domain/Model` carry their mapping as `Doctrine\ORM\Mapping` attributes, the only Doctrine the domain
+admits: no Doctrine interface, no `EntityManager`, no `Collection`. An attribute is metadata the ORM reads by
+reflection, so the domain runs no Doctrine code and its tests run without it. A DBAL type of the context lives in
+`Infrastructure/Doctrine/Type` and a column names it by its string, never by its class. The identifiers name no type:
+`phil/ddd-bundle` maps them.
+
+`config/packages/doctrine.yaml` maps `src/{{context}}/Domain/Model`, with `type: attribute`.
+
+## Translations
+
+The messages this context shows to people are in `Infrastructure/translations/`, in the `{{domain}}` translation
+domain: `{{domain}}.en.yaml`, `{{domain}}.fr.xlf`… `phil/ddd-bundle` adds the folder to the translator paths.
+
+The domain and the application carry codes and keys, never a sentence for people. The infrastructure — a
+controller, a template, a form — translates them, in the `{{domain}}` domain.

@@ -6,6 +6,57 @@ All notable changes to `phil/ddd-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.4.0-alpha - 2026-12-15
+
+A new configuration key, `context_translations`, and the query bus off by default.
+
+### Added
+
+- Translations in their context: `make:ddd:context` also writes `src/<Context>/Infrastructure/translations/`, kept by an
+  empty `.gitignore`, and the README it writes names the translation domain of the context — its name in snake_case,
+  `order_management` for `OrderManagement` —, which `DddSkeleton::translationDomain()` returns.
+- With the `translation` extension of `symfony/translation`, the bundle prepends the `Infrastructure/translations/`
+  folder of every context that has one to `translation.paths` (`framework.translator.paths`). The new
+  `context_translations` key switches it off, or sets `source_directory`, `%kernel.project_dir%/src` by default.
+  Nothing is added for an application without such a folder, and its own configuration still has the last word.
+- The documentation of messages for people: the domain carries codes and keys, and the infrastructure translates
+  them in the catalog of the context ([errors.md](doc/errors.md#messages-for-people)).
+- `symfony/translation` in the development requirements and in `suggest`.
+- `#[SharedContract]` and `#[IntegrationEvent]`, in `Phil\DddBundle\Domain\Attribute`: the first marks an interface
+  another context may call, the second an event another context listens to. Neither needs a container, so the domain
+  carries them; there is no `Contracts` folder.
+- A PHPStan extension, `extension.neon`, declared in `composer.json` for `phpstan/extension-installer`, with two rules:
+  `IntegrationEventRule` requires an `#[IntegrationEvent]` class to be `final readonly`, with only `Identifier`,
+  scalar or `DateTimeImmutable` properties, nullable or in arrays, an `eventId` typed with an `Identifier` and an
+  `occurredAt`; `SharedContractRule` refuses `#[SharedContract]` on anything but an interface. `phpstan/phpstan` in the
+  development requirements.
+- [between-contexts.md](doc/between-contexts.md): the two attributes, the Deptrac layers that let another context
+  reach only the classes that carry them (a collector by attribute), and the asynchronous Messenger routing of the
+  integration events to the outbox.
+- `make:ddd:context` also writes `Domain/ValueObject/` and `Domain/Repository/`, each kept by an empty `.gitignore`.
+  The README it writes, and [maker.md](doc/maker.md), describe the models `final` but not `readonly`, the values
+  `final readonly`, and the repositories as interfaces named `*RepositoryInterface`, with the PHPArkitect rules that
+  hold them. The rule of `phil/dev-tools` still expects `*Repository`, until its next version.
+
+### Changed
+
+- **The query bus is optional, and off by default.** `query_bus` is now `null` by default: the bundle declares no
+  `MessengerQueryBus` and no `QueryBus` alias, and `QueryHandler` adds no tag. A query handler is a service called
+  directly, which reads through DBAL or a read repository. `make:ddd:query`, its templates and the documentation no
+  longer assume `query.bus`. **To keep the query bus**, name it: `phil_ddd: { query_bus: query.bus }`. An application
+  that already names one sees no change. `query_bus: ''` is now refused with `"phil_ddd.query_bus" must be a service
+  id.`
+- The Doctrine mapping is in attributes on the models of the domain, as `make:ddd:context` now teaches: the entities of
+  a context live in `Domain/Model`, `final` but not `readonly`, and `Doctrine\ORM\Mapping` is the only Doctrine the
+  domain admits — no interface, no `EntityManager`, no `Collection`. The DBAL types of the context stay in
+  `Infrastructure/Doctrine/Type`, named by their string, and `config/packages/doctrine.yaml` maps
+  `src/<Context>/Domain/Model`. The command writes `Domain/Model/`, kept by an empty `.gitignore`; the README it writes
+  and its closing advice no longer mention `Infrastructure/Persistence/Doctrine/Entity`. Nothing changes for a context
+  already written.
+- The documentation of the Deptrac rule (the domain admits `Doctrine\ORM\Mapping` and nothing else of Doctrine) and
+  of the PHPArkitect rules (the classes of `Domain\Model` are `final`, the domain depends on no other Doctrine
+  namespace), in [maker.md](doc/maker.md#doctrine-mapping).
+
 ## 0.3.0-alpha - 2026-12-01
 
 ### Added

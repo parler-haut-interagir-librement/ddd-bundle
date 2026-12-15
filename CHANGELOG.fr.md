@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=fb54839c4459856d654d63cd7b7d2bfde1a6b47d19d27bc1c2afe0a5e9b90400 -->
+<!-- phil-dev source-sha256=e87726080f1ae58fcf156257bf06af961348766e80716033e59d616216ba71b3 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -7,9 +7,59 @@ Tous les changements notables de `phil/ddd-bundle` sont consignés dans ce fichi
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
 
-## Non publié
+## 0.4.0-alpha - 2026-12-15
 
-La prochaine version est la 0.3.0-alpha.
+Une nouvelle clé de configuration, `context_translations`, et le bus de
+requêtes désactivé par défaut.
+
+### Ajouté
+
+- Les traductions dans leur contexte : `make:ddd:context` écrit aussi `src/<Context>/Infrastructure/translations/`,
+  conservé par un `.gitignore` vide, et le README qu'il écrit nomme le domaine de traduction du contexte — son nom en
+  snake_case, `order_management` pour `OrderManagement` —, que renvoie `DddSkeleton::translationDomain()`.
+- Avec l'extension `translation` de `symfony/translation`, le bundle ajoute en tête de `translation.paths`
+  (`framework.translator.paths`) le dossier `Infrastructure/translations/` de chaque contexte qui en a un. La nouvelle
+  clé `context_translations` le désactive, ou fixe `source_directory`, `%kernel.project_dir%/src` par défaut. Rien
+  n'est ajouté pour une application sans un tel dossier, et sa propre configuration garde le dernier mot.
+- La documentation des messages destinés aux personnes : le domaine porte des codes et des clés, et l'infrastructure
+  les traduit dans le catalogue du contexte ([errors.md](doc/fr/errors.md#messages-destinés-aux-personnes)).
+- `symfony/translation` dans les prérequis de développement et dans `suggest`.
+- `#[SharedContract]` et `#[IntegrationEvent]`, dans `Phil\DddBundle\Domain\Attribute` : le premier marque une
+  interface qu'un autre contexte peut appeler, le second un événement qu'un autre contexte écoute. Aucun n'a besoin
+  d'un conteneur, donc la couche Domain les porte ; il n'y a pas de dossier `Contracts`.
+- Une extension PHPStan, `extension.neon`, déclarée dans `composer.json` pour `phpstan/extension-installer`, avec deux
+  règles : `IntegrationEventRule` exige qu'une classe `#[IntegrationEvent]` soit `final readonly`, avec seulement des
+  propriétés `Identifier`, scalaires ou `DateTimeImmutable`, éventuellement nulles ou en tableaux, un `eventId` typé
+  avec un `Identifier` et un `occurredAt` ; `SharedContractRule` refuse `#[SharedContract]` sur autre chose qu'une
+  interface. `phpstan/phpstan` dans les prérequis de développement.
+- [between-contexts.md](doc/fr/between-contexts.md) : les deux attributs, les couches Deptrac qui ne laissent un autre
+  contexte atteindre que les classes qui les portent (un collecteur par attribut), et le routage Messenger asynchrone
+  des événements d'intégration vers la boîte d'envoi.
+- `make:ddd:context` écrit aussi `Domain/ValueObject/` et `Domain/Repository/`, chacun conservé par un `.gitignore`
+  vide. Le README qu'il écrit, et [maker.md](doc/fr/maker.md), décrivent les modèles `final` mais pas `readonly`, les
+  valeurs `final readonly`, et les dépôts comme des interfaces nommées `*RepositoryInterface`, avec les règles
+  PHPArkitect qui les tiennent. La règle de `phil/dev-tools` attend encore `*Repository`, jusqu'à sa prochaine version.
+
+### Modifié
+
+- **Le bus de requêtes est facultatif, et désactivé par défaut.** `query_bus` vaut désormais `null` par défaut : le
+  bundle ne déclare ni `MessengerQueryBus` ni l'alias `QueryBus`, et `QueryHandler` n'ajoute aucune étiquette. Un
+  *handler* de requête est un service appelé directement, qui lit par DBAL ou par un dépôt de lecture.
+  `make:ddd:query`, ses gabarits et la documentation ne supposent plus `query.bus`. **Pour garder le bus de
+  requêtes**, nommez-le : `phil_ddd: { query_bus: query.bus }`. Une application qui en nomme déjà un ne voit aucun
+  changement. `query_bus: ''` est désormais refusé avec `"phil_ddd.query_bus" must be a service id.`
+- La correspondance Doctrine est en attributs sur les modèles du domaine, comme l'enseigne désormais `make:ddd:context` :
+  les entités d'un contexte vivent dans `Domain/Model`, `final` mais pas `readonly`, et `Doctrine\ORM\Mapping` est le
+  seul Doctrine qu'admet le domaine — aucune interface, aucun `EntityManager`, aucune `Collection`. Les types DBAL du
+  contexte restent dans `Infrastructure/Doctrine/Type`, nommés par leur chaîne, et `config/packages/doctrine.yaml`
+  associe `src/<Context>/Domain/Model`. La commande écrit `Domain/Model/`, conservé par un `.gitignore` vide ; le README
+  qu'elle écrit et son conseil final ne mentionnent plus `Infrastructure/Persistence/Doctrine/Entity`. Rien ne change
+  pour un contexte déjà écrit.
+- La documentation de la règle Deptrac (le domaine admet `Doctrine\ORM\Mapping` et rien d'autre de Doctrine) et des
+  règles PHPArkitect (les classes de `Domain\Model` sont `final`, le domaine ne dépend d'aucun autre espace de noms de
+  Doctrine), dans [maker.md](doc/fr/maker.md#correspondance-doctrine).
+
+## 0.3.0-alpha - 2026-12-01
 
 ### Ajouté
 
