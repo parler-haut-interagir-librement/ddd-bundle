@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=aab8f68ed9048f574003f230a6e830349918a1c4416a8645c1269bdd484657f8 -->
+<!-- phil-dev source-sha256=ce5a33ace04f6608c8df676b0d2cb81a9af45fa9eedfd943e9f683e1f2911b39 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,44 @@
 Tous les changements notables de `phil/ddd-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.5.0-alpha - 2026-12-18
+
+Le noyau passe dans `phil/ddd`, et des attributs remplacent les interfaces marqueurs des *handlers* : voir les
+[notes de mise à niveau](UPGRADE.fr.md).
+
+### Ajouté
+
+- `#[AsCommandHandler]` et `#[AsQueryHandler]`, dans `Phil\DddBundle\Application\Attribute`, sur une classe ou une
+  méthode : le bundle l'étiquette `messenger.message_handler` sur le bus que nomme `phil_ddd.command_bus` ou
+  `phil_ddd.query_bus`, la route que Symfony a prise avec `#[AsMessageHandler]`. Aucun des deux ne nomme de bus ;
+  chacun porte les options de Messenger utiles ici : `handles`, `method`, `priority` et `fromTransport`.
+- La construction du conteneur refuse un *handler* qui porte aussi `#[AsMessageHandler]`, sur la classe ou sur une
+  méthode : cet attribut le mettrait aussi sur tous les bus, une commande sur le bus de requêtes hors de sa transaction.
+
+### Modifié
+
+- Exige `phil/ddd` 0.1, qui tient désormais le noyau sans Symfony, sous `Phil\Ddd\`, sans alias : `Identifier`,
+  `DomainError`, `InvalidValue`, `DomainEvent`, `#[IntegrationEvent]`, `#[SharedContract]` (auparavant dans
+  `Phil\DddBundle\Domain\`), `Command`, `Query`, `CommandBus`, `QueryBus` (auparavant dans
+  `Phil\DddBundle\Application\Bus\`), et les règles PHPStan `IntegrationEventRule` et `SharedContractRule` avec leur
+  `extension.neon` (auparavant dans `Phil\DddBundle\Infrastructure\PHPStan\`). Le bundle garde le côté Symfony.
+- `make:ddd:command` et `make:ddd:query` écrivent un *handler* qui porte `#[AsCommandHandler]` ou `#[AsQueryHandler]`,
+  et les fichiers qu'ils écrivent emploient `Phil\Ddd\` ; `make:ddd:context` nomme phil/ddd dans les règles Deptrac
+  du domaine.
+
+### Retiré
+
+- Les interfaces marqueurs `CommandHandler` et `QueryHandler`, remplacées par les deux attributs, sans transition : un
+  *handler* qui en implémente une n'est plus étiqueté.
+
+### Sécurité
+
+- Refuse `symfony/http-foundation` avant la 8.2.2 quand il est installé : le paquet s'en sert à l'exécution quand
+  l'application l'a, et les versions de sécurité de Symfony du 2026-12-16 corrigent les avis sur les versions
+  antérieures, qui ne sont plus acceptées. Les avis corrigés : `symfony/http-foundation` `CVE-2026-149603` (élevé),
+  `CVE-2026-149628` (élevé), `CVE-2026-151726` (élevé), `CVE-2026-149601`, `CVE-2026-149602`, `CVE-2026-149622`,
+  `CVE-2026-151222` et `CVE-2026-150267`.
 
 ## 0.4.1-alpha - 2026-12-16
 

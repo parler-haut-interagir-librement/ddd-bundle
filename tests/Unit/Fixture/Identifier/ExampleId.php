@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Phil\DddBundle\Tests\Unit\Domain\Identifier\Fixture;
+namespace Phil\DddBundle\Tests\Unit\Fixture\Identifier;
 
-use Phil\DddBundle\Domain\Identifier\Identifier;
+use Phil\Ddd\Identifier\Identifier;
 
 /**
  * `Identifier` is abstract; exercising it takes a concrete subclass. This one is a test double and belongs to
