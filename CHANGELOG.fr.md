@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=ce5a33ace04f6608c8df676b0d2cb81a9af45fa9eedfd943e9f683e1f2911b39 -->
+<!-- phil-dev source-sha256=825d9040af1569547e8de2453a3d9ed0a3e954e1aa8aa09e6baaa4e250a9432a -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,23 @@
 Tous les changements notables de `phil/ddd-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.5.1-alpha - 2026-12-22
+
+### Modifié
+
+- `make:ddd:command` écrit la commande dans `Application/Command/`, `make:ddd:query` la requête dans
+  `Application/Query/`, et les deux écrivent le *handler* dans `Application/Handler/` : tout allait directement dans
+  `Application/`. `make:ddd:context` crée `Command/` et `Handler/`, et `Query/` seulement quand
+  `phil_ddd.query_bus` nomme un bus. Les fichiers déjà générés restent où ils sont et
+  continuent de fonctionner.
+- `make:ddd:query` avertit quand `phil_ddd.query_bus` ne nomme aucun bus : le code qui a besoin de la réponse appelle
+  lui-même le *handler*. Avec un bus, elle dit d'interroger le `QueryBus`.
+
+### Documentation
+
+- La disposition dit où va un *handler* d'événement, `Application/EventHandler/`, et en quoi il diffère du *handler*
+  d'une commande ou d'une requête.
 
 ## 0.5.0-alpha - 2026-12-18
 

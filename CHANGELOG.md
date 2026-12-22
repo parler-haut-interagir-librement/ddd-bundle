@@ -6,6 +6,22 @@ All notable changes to `phil/ddd-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.5.1-alpha - 2026-12-22
+
+### Changed
+
+- `make:ddd:command` writes the command in `Application/Command/`, `make:ddd:query` the query in `Application/Query/`,
+  and both write the handler in `Application/Handler/`: they were all directly in `Application/`. `make:ddd:context`
+  creates `Command/` and `Handler/`, and `Query/` only when `phil_ddd.query_bus` names a bus. The files already
+  generated stay where they are and keep working.
+- `make:ddd:query` warns when `phil_ddd.query_bus` names no bus: the code that needs the answer calls the handler
+  itself. With a bus, it says to ask the `QueryBus`.
+
+### Documentation
+
+- The layout says where an event handler goes, `Application/EventHandler/`, and how it differs from the handler of a
+  command or a query.
+
 ## 0.5.0-alpha - 2026-12-18
 
 The core moves to `phil/ddd`, and attributes replace the marker interfaces of the handlers: see the
