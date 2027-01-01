@@ -1,10 +1,27 @@
-<!-- phil-dev source-sha256=f94dc25dcb2974143f97deb050ad48e9a7bbeb12c484e24b80ef22df8596a611 -->
+<!-- phil-dev source-sha256=a038bc1b1b94bbb0c450fde96b2328167a00360b47c18a1834e80a34b995bbec -->
 # Mise à niveau
 
 [English](UPGRADE.md)
 
 Ce qui change d'une version mineure de `phil/ddd-bundle` à la suivante, et ce qu'une application en fait. Le
 [journal des modifications](CHANGELOG.fr.md) énumère chaque changement.
+[phil/rector](https://github.com/parler-haut-interagir-librement/rector) récrit le code PHP de l'application ; ce qu'il
+laisse à faire à la main est dans sa documentation.
+
+## De 0.6 à 0.7
+
+### La couche Domain des contextes est associée
+
+Avec DoctrineBundle, chaque `src/<Context>/Domain/` devient une correspondance par attributs, au nom du contexte :
+
+- Retirez de `doctrine.yaml` les correspondances des contextes qui suivent cette disposition. Celle qui reste, au nom du
+  contexte, remplace celle du bundle : rien ne change pour elle.
+- Une application dont le `src/` n'est pas `App` règle `context_mappings.namespace`.
+- Une entité d'une couche Domain qui n'était associée nulle part l'est maintenant : lancez
+  `bin/console doctrine:schema:validate`. Pour laisser un contexte de côté, associez-le à `false` ; pour les laisser
+  tous, réglez `context_mappings: false`.
+
+Voir [Correspondances des contextes](doc/fr/configuration.md#correspondances-des-contextes).
 
 ## De 0.5 à 0.6
 
